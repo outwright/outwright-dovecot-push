@@ -4,7 +4,7 @@ New-mail notifications for [Outwright](https://outwright.app) on Dovecot 2.4 and
 Lua script for Dovecot's `push_notification` plugin. The guide is also at
 [outwright.app/push/dovecot](https://outwright.app/push/dovecot).
 
-**Outwright is in alpha.** To join, sign up on [outwright.app](https://outwright.app/#join) and
+**Outwright is in alpha.** To join, sign up on [outwright.app](https://outwright.app/ios#join) and
 install it straight away with TestFlight.
 
 ## What it does

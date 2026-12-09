@@ -11,6 +11,8 @@
 -- "<relay_base><id>/plain <unix expiry>"; the app moves the expiry on while the phone uses it.
 -- Only values of exactly that form with an expiry still ahead are posted to, at most ten per
 -- user; anything else a user writes there is ignored, so the server never posts elsewhere.
+-- When the relay answers 404 the phone is gone (the app was removed, or its token died), and the
+-- script removes that entry so later mail no longer posts to it; any other answer keeps it.
 --
 -- Settings: relay_base, the start of every push address (https://push.outwright.app/v1/push/).
 -- Dovecot 2.4 passes it to script_init (push_notification lua { lua_settings { relay_base } });
@@ -99,12 +101,13 @@ local function addresses(user)
     local got, value = pcall(function() return user:metadata_get(name) end)
     local url = got and address(value, base, now) or nil
     if url ~= nil then
-      table.insert(found, url)
+      table.insert(found, { url = url, name = name })
     end
   end
   return found
 end
 
+-- The relay's answer, or nil when the post failed.
 local function post(url, body)
   local request = client:request({ url = url, method = "POST" })
   request:add_header("Content-Type", "text/plain")
@@ -112,11 +115,20 @@ local function post(url, body)
   local ok, response = pcall(function() return request:submit() end)
   if not ok then
     dovecot.i_info("outwright push: post failed")
-    return
+    return nil
   end
   local status = response:status()
   if status < 200 or status >= 300 then
     dovecot.i_info("outwright push: relay answered " .. tostring(status))
+  end
+  return status
+end
+
+-- Removes a metadata entry; a failure leaves it, and the next mail tries again.
+local function forget(user, name)
+  local ok = pcall(function() user:metadata_unset(name) end)
+  if not ok then
+    dovecot.i_info("outwright push: could not remove a gone address")
   end
 end
 
@@ -144,12 +156,18 @@ function dovecot_lua_notify_end_txn(ctx, success)
   if success == false or (not ctx.new_mail and #ctx.nonces == 0) then
     return
   end
-  for _, url in ipairs(addresses(ctx.user)) do
+  for _, phone in ipairs(addresses(ctx.user)) do
+    local gone = false
     if ctx.new_mail then
-      post(url, "")
+      gone = post(phone.url, "") == 404
     end
     for _, nonce in ipairs(ctx.nonces) do
-      post(url, "check:" .. nonce)
+      if not gone then
+        gone = post(phone.url, "check:" .. nonce) == 404
+      end
+    end
+    if gone then
+      forget(ctx.user, phone.name)
     end
   end
 end
