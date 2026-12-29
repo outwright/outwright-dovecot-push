@@ -10,7 +10,7 @@ install it straight away with TestFlight.
 ## What it does
 
 Dovecot has no way for a mail app to ask for push by itself, so the server needs this script.
-When mail is delivered to someone's Inbox, it tells Outwright's push relay, and the relay wakes
+When mail is delivered to someone's Inbox, or to a folder they get alerts for, it tells Outwright's push relay, and the relay wakes
 that person's iPhone. The phone then fetches the sender and subject from your server, as it does
 any other time.
 
